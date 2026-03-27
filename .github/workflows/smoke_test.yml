@@ -1,0 +1,47 @@
+name: Smoke Test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # install minimal deps for smoke test; they may be optional depending on your desired matrix
+          pip install -r ai_banking_chatbot/requirements.txt
+
+      - name: Run smoke test (JSON)
+        run: |
+          python -m ai_banking_chatbot.tools.smoke_test > smoke.json || true
+      - name: Upload smoke test artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-result
+          path: smoke.json
+
+      - name: Download small Vosk model (for e2e test)
+        # This downloads and extracts into ai_banking_chatbot/models using the helper
+        run: |
+          python -m ai_banking_chatbot.chatbot --download-vosk https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip --yes
+
+      - name: Run E2E Vosk test (JSON)
+        # Fail the job if E2E test fails (we want CI to catch regression)
+        run: python -m ai_banking_chatbot.tools.e2e_vosk_test > e2e.json
+
+      - name: Upload e2e test artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-vosk-result
+          path: e2e.json

@@ -1,0 +1,45 @@
+name: e2e-tests
+
+on: [push, pull_request]
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+      - name: Install system deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2 libasound2-dev portaudio19-dev ffmpeg espeak
+      - name: Install Python deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ai_banking_chatbot/requirements.txt
+          pip install playwright pytest-playwright
+      - name: Install Playwright browsers
+        run: python -m playwright install --with-deps
+      - name: Start server
+        run: |
+          nohup python -m ai_banking_chatbot.server --host 127.0.0.1 --port 5000 &
+          sleep 2
+      - name: Smoke test
+        run: python -m ai_banking_chatbot.tools.smoke_test > smoke.json
+      - name: Vosk E2E
+        run: python -m ai_banking_chatbot.tools.e2e_vosk_test > e2e_vosk.json
+      - name: TTS E2E
+        run: python -m ai_banking_chatbot.tools.e2e_tts_test > e2e_tts.json
+      - name: Browser E2E
+        run: python -m ai_banking_chatbot.tools.browser_e2e > browser_e2e.json
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts
+          path: |
+            smoke.json
+            e2e_vosk.json
+            e2e_tts.json
+            browser_e2e.json
